@@ -1,11 +1,16 @@
 export const profile = {
   name: "Frank Leo",
-  headline: "Software engineer focused on cloud infrastructure, automation, and AI tooling.",
   email: "frankhaydenleo@gmail.com",
   resume: "/Frank_Leo_Resume.pdf",
   github: "https://github.com/frahay123",
   linkedin: "https://www.linkedin.com/in/frank-hayden/",
 };
+
+export const about = [
+  "I'm a computer science student at UMBC (minor in biology) and a system engineer intern at Aplura, where I automate infrastructure with Terraform and Ansible and build AI-assisted security alerting in Python.",
+  "I'm an AWS Certified Solutions Architect – Associate, and I enjoy designing serverless systems on AWS that are secure, reliable, and inexpensive to run.",
+  "Outside of code, I'm a big soccer fan.",
+];
 
 export const experience = [
   {

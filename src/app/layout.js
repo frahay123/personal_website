@@ -1,8 +1,16 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
+import { themes } from "@/themes";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const hack = localFont({
+  src: [
+    { path: "./fonts/hack-regular-subset.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/hack-bold-subset.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-hack",
+});
+
+const themeScript = `try{var t=localStorage.getItem("theme");if(${JSON.stringify(themes)}.indexOf(t)>0)document.documentElement.dataset.theme=t}catch(e){}`;
 
 export const metadata = {
   title: "Frank Leo | Software Engineer",
@@ -11,13 +19,21 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#09090b",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#d0c8c6" },
+    { media: "(prefers-color-scheme: dark)", color: "#3b3228" },
+  ],
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} scroll-smooth`}>
-      <body className="bg-zinc-950 font-sans text-zinc-400 antialiased">{children}</body>
+    <html lang="en" className={hack.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="bg-term-bg font-mono text-[13px] text-term-fg antialiased sm:text-sm lg:text-[15px]">
+        {children}
+      </body>
     </html>
   );
 }
