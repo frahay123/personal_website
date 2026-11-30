@@ -1,0 +1,321 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { profile } from "@/content";
+import { completeInput, isCommand, runCommand, Welcome } from "./commands";
+import { commandFor, displayPath, root } from "./filesystem";
+import { Link, ShellContext } from "./ui";
+
+const quickCommands = [
+  ["neofetch", "neofetch"],
+  ["about.md", "cat ~/about.md"],
+  ["experience/", "cd ~/experience && ls"],
+  ["projects/", "cd ~/projects && ls"],
+  ["skills.json", "cat ~/skills.json"],
+  ["certifications/", "cd ~/certifications && ls"],
+  ["contact.md", "cat ~/contact.md"],
+  ["resume.pdf", "open ~/resume.pdf"],
+];
+
+const windowButton = "size-3 cursor-pointer rounded-full transition hover:brightness-125";
+
+function Prompt({ cwd, ok }) {
+  return (
+    <span aria-hidden="true" className="shrink-0">
+      <span className="text-orange">frank@leo</span> <span className="text-cyan">{displayPath(cwd)}</span>{" "}
+      <span className={ok ? "text-green" : "text-red"}>❯</span>
+    </span>
+  );
+}
+
+function ExplorerTree({ node, parts, depth, activeFile, run }) {
+  return (
+    <ul>
+      {Object.entries(node.children).map(([name, child]) => {
+        const childParts = [...parts, name];
+        const id = childParts.join("/");
+        const isDir = child.type === "dir";
+        const marker = isDir ? "text-cyan" : child.href ? "text-red" : name.endsWith(".json") ? "text-yellow" : "text-purple";
+
+        return (
+          <li key={id}>
+            <button
+              type="button"
+              onClick={() => run(commandFor(childParts, child))}
+              style={{ paddingLeft: `${0.75 + depth * 0.875}rem` }}
+              className={`flex w-full cursor-pointer items-center gap-2 py-[3px] pr-3 text-left transition-colors hover:bg-white/5 ${
+                activeFile === id ? "bg-orange/10 text-orange" : ""
+              }`}
+            >
+              <span aria-hidden="true" className={marker}>
+                {isDir ? "▾" : "•"}
+              </span>
+              <span className={`truncate ${isDir ? "text-cyan" : ""}`}>{isDir ? `${name}/` : name}</span>
+            </button>
+            {isDir && <ExplorerTree node={child} parts={childParts} depth={depth + 1} activeFile={activeFile} run={run} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default function Workspace() {
+  const [entries, setEntries] = useState(() => [{ id: 0, cwd: [], ok: true, command: "neofetch", output: <Welcome /> }]);
+  const [input, setInput] = useState("");
+  const [cwd, setCwd] = useState([]);
+  const [lastOk, setLastOk] = useState(true);
+  const [activeFile, setActiveFile] = useState(null);
+  const [showExplorer, setShowExplorer] = useState(true);
+  const [maximized, setMaximized] = useState(false);
+  const shell = useRef({ cwd: [], ok: true, history: [], historyIndex: null });
+  const nextId = useRef(1);
+  const inputRef = useRef(null);
+  const scrollRef = useRef(null);
+
+  const focusInput = useCallback(() => {
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const pushEntry = useCallback((command, output) => {
+    const { cwd: promptCwd, ok: promptOk } = shell.current;
+    const id = nextId.current++;
+    setEntries((current) => [...current, { id, cwd: promptCwd, ok: promptOk, command, output }]);
+  }, []);
+
+  const execute = useCallback((raw) => {
+    const state = shell.current;
+    const command = raw.trim();
+    const promptCwd = state.cwd;
+    const promptOk = state.ok;
+    state.historyIndex = null;
+    if (command) state.history = [...state.history, command];
+
+    const outputs = [];
+    let ok = true;
+    let cleared = false;
+    let nextCwd = state.cwd;
+
+    for (const part of command ? command.split("&&") : []) {
+      const [name = "", ...args] = part.trim().split(/\s+/);
+      if (!name) continue;
+
+      const result = runCommand(name, args, { cwd: nextCwd, history: state.history });
+      if (result.clear) {
+        cleared = true;
+        outputs.length = 0;
+      }
+      if (result.output) outputs.push(result.output);
+      if (result.cwd) nextCwd = result.cwd;
+      if (result.file) setActiveFile(result.file);
+      if (result.ok === false) {
+        ok = false;
+        break;
+      }
+    }
+
+    state.cwd = nextCwd;
+    state.ok = ok;
+    setCwd(nextCwd);
+    setLastOk(ok);
+
+    const id = nextId.current++;
+    const output = outputs.length ? outputs.map((item, index) => <div key={index}>{item}</div>) : null;
+    const entry = { id, cwd: promptCwd, ok: promptOk, command, output };
+    if (cleared) {
+      setEntries(output ? [entry] : []);
+    } else {
+      setEntries((current) => [...current, entry]);
+    }
+  }, []);
+
+  const run = useCallback(
+    (command) => {
+      focusInput();
+      execute(command);
+    },
+    [execute, focusInput],
+  );
+
+  useEffect(() => {
+    focusInput();
+  }, [focusInput]);
+
+  useEffect(() => {
+    if (entries.at(-1)?.id === 0) return;
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [entries]);
+
+  function handleKeyDown(event) {
+    const state = shell.current;
+    const key = event.key.toLowerCase();
+
+    if (key === "enter") {
+      event.preventDefault();
+      execute(input);
+      setInput("");
+    } else if (key === "arrowup" || key === "arrowdown") {
+      event.preventDefault();
+      const { history } = state;
+      if (!history.length) return;
+      let index = state.historyIndex;
+      if (key === "arrowup") {
+        index = index === null ? history.length - 1 : Math.max(index - 1, 0);
+      } else if (index === null) {
+        return;
+      } else {
+        index = index + 1 < history.length ? index + 1 : null;
+      }
+      state.historyIndex = index;
+      setInput(index === null ? "" : history[index]);
+    } else if (key === "tab") {
+      event.preventDefault();
+      const completion = completeInput(input, state.cwd);
+      if (completion.options) {
+        pushEntry(input.trim(), completion.options.join("  "));
+      } else {
+        setInput(completion.input);
+      }
+    } else if (event.ctrlKey && key === "l") {
+      event.preventDefault();
+      setEntries([]);
+    } else if (event.ctrlKey && key === "c" && event.currentTarget.selectionStart === event.currentTarget.selectionEnd) {
+      event.preventDefault();
+      pushEntry(`${input}^C`, null);
+      setInput("");
+      state.historyIndex = null;
+    }
+  }
+
+  function handlePaneClick(event) {
+    if (event.target.closest("a, button") || window.getSelection()?.toString()) return;
+    focusInput();
+  }
+
+  const [typedName = ""] = input.trim().split(/\s+/);
+  const inputColor = !typedName || isCommand(typedName) ? "text-fg" : "text-red";
+
+  return (
+    <ShellContext value={{ run }}>
+      <div
+        className={`flex h-full w-full flex-col overflow-hidden bg-window md:border md:border-line md:shadow-2xl md:shadow-black/60 ${
+          maximized ? "md:fixed md:inset-0 md:z-10" : "md:h-[min(100%,54rem)] md:max-w-6xl md:rounded-xl"
+        }`}
+      >
+        <header className="relative flex h-10 shrink-0 items-center border-b border-line bg-chrome px-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Clear the terminal"
+              title="clear"
+              onClick={() => run("clear")}
+              className={`${windowButton} bg-[#ff5f57]`}
+            />
+            <button
+              type="button"
+              aria-label={showExplorer ? "Hide the file explorer" : "Show the file explorer"}
+              title="toggle explorer"
+              onClick={() => setShowExplorer((visible) => !visible)}
+              className={`${windowButton} bg-[#febc2e]`}
+            />
+            <button
+              type="button"
+              aria-label={maximized ? "Restore the window" : "Maximize the window"}
+              title={maximized ? "restore" : "maximize"}
+              onClick={() => setMaximized((value) => !value)}
+              className={`${windowButton} bg-[#28c840]`}
+            />
+          </div>
+          <p className="pointer-events-none absolute inset-x-28 truncate text-center text-xs text-muted">
+            frank@leo: {displayPath(cwd)} — zsh
+          </p>
+          <button
+            type="button"
+            onClick={() => run("cat ~/certifications/aws-solutions-architect.md")}
+            className="ml-auto cursor-pointer rounded-full border border-orange/30 bg-orange/10 px-2.5 py-0.5 text-[11px] text-orange transition-colors hover:bg-orange/20"
+          >
+            ✓ AWS SAA
+          </button>
+        </header>
+
+        <div className="flex min-h-0 flex-1">
+          {showExplorer && (
+            <nav
+              aria-label="File explorer"
+              className="hidden w-60 shrink-0 flex-col border-r border-line bg-chrome/50 text-[13px] md:flex"
+            >
+              <p className="px-3 pb-2 pt-3 text-[11px] uppercase tracking-[0.2em] text-muted">Explorer</p>
+              <div className="term-scroll min-h-0 flex-1 overflow-y-auto pb-3">
+                <ExplorerTree node={root} parts={[]} depth={0} activeFile={activeFile} run={run} />
+              </div>
+              <div className="flex gap-4 border-t border-line px-3 py-2.5 text-xs">
+                <Link href={profile.github}>github</Link>
+                <Link href={profile.linkedin}>linkedin</Link>
+                <Link href={`mailto:${profile.email}`}>email</Link>
+              </div>
+            </nav>
+          )}
+
+          <section aria-label="Terminal" className="flex min-w-0 flex-1 flex-col">
+            <div
+              ref={scrollRef}
+              onClick={handlePaneClick}
+              className="term-scroll relative min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5"
+            >
+              <div role="log" aria-live="polite" aria-label="Terminal output" className="space-y-5">
+                {entries.map((entry) => (
+                  <div key={entry.id}>
+                    <p className="break-words">
+                      <Prompt cwd={entry.cwd} ok={entry.ok} /> {entry.command}
+                    </p>
+                    {entry.output && <div className="mt-2 whitespace-pre-wrap break-words">{entry.output}</div>}
+                  </div>
+                ))}
+              </div>
+              <label className={`flex gap-2 ${entries.length ? "mt-5" : ""}`}>
+                <Prompt cwd={cwd} ok={lastOk} />
+                <input
+                  ref={inputRef}
+                  aria-label="Terminal command"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  className={`term-input min-w-0 flex-1 bg-transparent outline-none ${inputColor}`}
+                />
+              </label>
+            </div>
+
+            <div className="term-scroll flex shrink-0 gap-2 overflow-x-auto border-t border-line px-3 py-2 md:hidden">
+              {quickCommands.map(([label, command]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => run(command)}
+                  className="shrink-0 cursor-pointer rounded-md border border-line bg-chrome px-2.5 py-1 text-xs"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <footer className="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-line bg-chrome px-3 text-[11px] text-muted">
+          <span className="flex min-w-0 items-center gap-2 truncate">
+            <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${lastOk ? "bg-green" : "bg-red"}`} />
+            zsh · {displayPath(cwd)}
+          </span>
+          <span className="hidden sm:inline">tab complete · ↑↓ history · ctrl+l clear</span>
+          <span className="sm:hidden">tap a file to open it</span>
+        </footer>
+      </div>
+    </ShellContext>
+  );
+}

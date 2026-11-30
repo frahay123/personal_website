@@ -1,14 +1,14 @@
-import Terminal from "@/components/terminal/Terminal";
+import Workspace from "@/components/terminal/Workspace";
 import { certification, profile } from "@/content";
 
 export default function Home() {
   return (
-    <main className="relative flex h-dvh flex-col overflow-hidden p-2 md:p-4">
+    <main className="relative flex h-dvh items-center justify-center overflow-hidden md:p-6 lg:p-10">
       <h1 className="sr-only">
         {profile.name}, software engineer and {certification.name}
       </h1>
       <noscript>
-        <p className="mb-2">
+        <p className="absolute inset-x-0 top-0 z-20 border-b border-line bg-chrome p-3 text-center">
           This site is an interactive terminal and needs JavaScript. You can still reach me by{" "}
           <a href={`mailto:${profile.email}`} className="underline">
             email
@@ -28,9 +28,7 @@ export default function Home() {
           .
         </p>
       </noscript>
-      <div className="min-h-0 flex-1">
-        <Terminal />
-      </div>
+      <Workspace />
     </main>
   );
 }

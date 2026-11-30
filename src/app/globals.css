@@ -1,139 +1,58 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-mono: var(--font-hack), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --color-term-bg: var(--term-bg);
-  --color-term-fg: var(--term-fg);
-  --color-term-yellow: var(--term-yellow);
-  --color-term-green: var(--term-green);
-  --color-term-gray: var(--term-gray);
-  --color-term-blue: var(--term-blue);
-  --color-term-red: var(--term-red);
-  --color-term-ok: var(--term-ok);
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-:root {
-  --term-bg: #d0c8c6;
-  --term-fg: #3b3228;
-  --term-yellow: #f4bc87;
-  --term-green: #beb55b;
-  --term-gray: #a89bb9;
-  --term-blue: #8ab3b5;
-  --term-red: #cb6077;
-  --term-ok: var(--term-fg);
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --term-bg: #3b3228;
-    --term-fg: #d0c8c6;
-    --term-ok: var(--term-green);
-    color-scheme: dark;
-  }
-}
-
-[data-theme="gruvbox"] {
-  --term-bg: #282828;
-  --term-fg: #ebdbb2;
-  --term-yellow: #fabd2f;
-  --term-green: #b8bb26;
-  --term-gray: #a89984;
-  --term-blue: #83a598;
-  --term-red: #fb4934;
-  --term-ok: var(--term-green);
-  color-scheme: dark;
-}
-
-[data-theme="dracula"] {
-  --term-bg: #282a36;
-  --term-fg: #f8f8f2;
-  --term-yellow: #f1fa8c;
-  --term-green: #50fa7b;
-  --term-gray: #bd93f9;
-  --term-blue: #8be9fd;
-  --term-red: #ff5555;
-  --term-ok: var(--term-green);
-  color-scheme: dark;
-}
-
-[data-theme="nord"] {
-  --term-bg: #2e3440;
-  --term-fg: #d8dee9;
-  --term-yellow: #ebcb8b;
-  --term-green: #a3be8c;
-  --term-gray: #b48ead;
-  --term-blue: #88c0d0;
-  --term-red: #bf616a;
-  --term-ok: var(--term-green);
-  color-scheme: dark;
-}
-
-[data-theme="monokai"] {
-  --term-bg: #272822;
-  --term-fg: #f8f8f2;
-  --term-yellow: #e6db74;
-  --term-green: #a6e22e;
-  --term-gray: #ae81ff;
-  --term-blue: #66d9ef;
-  --term-red: #f92672;
-  --term-ok: var(--term-green);
-  color-scheme: dark;
-}
-
-[data-theme="solarized"] {
-  --term-bg: #fdf6e3;
-  --term-fg: #586e75;
-  --term-yellow: #b58900;
-  --term-green: #859900;
-  --term-gray: #6c71c4;
-  --term-blue: #268bd2;
-  --term-red: #dc322f;
-  --term-ok: var(--term-fg);
-  color-scheme: light;
-}
-
-[data-theme="paraiso"] {
-  --term-bg: #2f1e2e;
-  --term-fg: #e7e9db;
-  --term-yellow: #fec418;
-  --term-green: #48b685;
-  --term-gray: #a39e9b;
-  --term-blue: #5bc4bf;
-  --term-red: #ef6155;
-  --term-ok: var(--term-green);
-  color-scheme: dark;
+@theme {
+  --color-page: #090c12;
+  --color-window: #0e131b;
+  --color-chrome: #121924;
+  --color-line: #1f2a3a;
+  --color-fg: #d5dce8;
+  --color-muted: #7b8798;
+  --color-orange: #ff9e3d;
+  --color-yellow: #ffd479;
+  --color-green: #8fd694;
+  --color-cyan: #5fd4e8;
+  --color-purple: #b9a2ff;
+  --color-red: #ff6b6b;
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-page);
+    background-image:
+      radial-gradient(60rem 36rem at 50% -12%, rgb(255 158 61 / 0.12), transparent 65%),
+      radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-size:
+      auto,
+      22px 22px;
+    font-variant-ligatures: none;
+  }
+
   ::selection {
-    background-color: color-mix(in srgb, var(--term-yellow) 55%, transparent);
+    background-color: rgb(255 158 61 / 0.3);
   }
 
   :focus-visible {
-    outline: 2px solid var(--term-fg);
+    outline: 2px solid var(--color-orange);
     outline-offset: 2px;
   }
 }
 
 @layer components {
-  .term-scroll::-webkit-scrollbar {
-    width: 8px;
+  .term-input {
+    caret-color: var(--color-orange);
+    caret-shape: block;
   }
 
-  .term-scroll::-webkit-scrollbar-track {
-    background: var(--term-fg);
-    border-radius: 9999px;
-  }
-
-  .term-scroll::-webkit-scrollbar-thumb {
-    background: var(--term-yellow);
-    border-radius: 9999px;
-  }
-
-  @supports not selector(::-webkit-scrollbar) {
-    .term-scroll {
-      scrollbar-color: var(--term-yellow) var(--term-fg);
-    }
+  .term-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
   }
 }

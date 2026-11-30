@@ -14,6 +14,7 @@ export const about = [
 
 export const experience = [
   {
+    slug: "aplura",
     role: "System Engineer Intern",
     company: "Aplura",
     location: "Towson, MD",
@@ -27,6 +28,7 @@ export const experience = [
     tags: ["Python", "Splunk", "MCP", "llama.cpp", "Terraform", "Ansible", "GitLab CI/CD"],
   },
   {
+    slug: "umbc-ta",
     role: "Teaching Assistant, CMSC 201",
     company: "UMBC",
     location: "Baltimore, MD",
@@ -36,6 +38,7 @@ export const experience = [
     ],
   },
   {
+    slug: "erill-lab",
     role: "Software Engineering Intern",
     company: "Erill Lab, UMBC",
     location: "Baltimore, MD",
@@ -50,6 +53,7 @@ export const experience = [
 
 export const projects = [
   {
+    slug: "book-quiz-platform",
     name: "Book Quiz Platform",
     summary: "Serverless AI quiz generator on AWS",
     description:
@@ -63,6 +67,7 @@ export const projects = [
     tags: ["React", "Node.js", "Lambda", "API Gateway", "Step Functions", "DynamoDB", "S3", "Cognito", "Terraform", "Bedrock", "Gemini"],
   },
   {
+    slug: "battletaskai",
     name: "BattleTaskAI",
     summary: "Productivity analytics Chrome extension",
     description:
@@ -70,6 +75,7 @@ export const projects = [
     tags: ["JavaScript", "Node.js", "Cloud Run", "Gemini API", "Docker"],
   },
   {
+    slug: "networksec-pro",
     name: "NetworkSec Pro",
     summary: "Full-stack DDoS detection",
     description:
@@ -78,6 +84,7 @@ export const projects = [
     href: "https://github.com/frahay123/NetworkSec-Pro",
   },
   {
+    slug: "elitefpl",
     name: "EliteFPL",
     summary: "ML-powered Fantasy Premier League optimizer",
     description:
