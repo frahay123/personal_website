@@ -75,12 +75,21 @@ export default function Workspace() {
   const [showExplorer, setShowExplorer] = useState(true);
   const [maximized, setMaximized] = useState(false);
   const [viewing, setViewing] = useState(null);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
   const shell = useRef({ cwd: [], ok: true, history: [], historyIndex: null });
   const nextId = useRef(1);
   const inputRef = useRef(null);
   const scrollRef = useRef(null);
   const viewerRef = useRef(null);
+  const windowRef = useRef(null);
   const wasViewing = useRef(false);
+  const drag = useRef(null);
+  const offsetRef = useRef(offset);
+
+  useEffect(() => {
+    offsetRef.current = offset;
+  }, [offset]);
 
   const focusInput = useCallback(() => {
     if (window.matchMedia("(pointer: fine)").matches) {
@@ -179,6 +188,53 @@ export default function Workspace() {
     }
   }, [viewing, focusInput]);
 
+  useEffect(() => {
+    if (!dragging) return;
+
+    const clamp = (x, y) => {
+      const frame = windowRef.current?.getBoundingClientRect();
+      if (!frame) return { x, y };
+      const current = offsetRef.current;
+      const margin = 24;
+      const minX = margin - frame.left + current.x;
+      const maxX = window.innerWidth - margin - frame.right + current.x;
+      const minY = margin - frame.top + current.y;
+      const maxY = window.innerHeight - margin - frame.bottom + current.y;
+      return {
+        x: Math.min(Math.max(x, minX), maxX),
+        y: Math.min(Math.max(y, minY), maxY),
+      };
+    };
+
+    const onMove = (event) => {
+      const session = drag.current;
+      if (!session) return;
+      setOffset(clamp(session.origin.x + event.clientX - session.start.x, session.origin.y + event.clientY - session.start.y));
+    };
+
+    const onUp = () => {
+      drag.current = null;
+      setDragging(false);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [dragging]);
+
+  function startDrag(event) {
+    if (maximized || event.button !== 0 || event.target.closest("button, a")) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    event.preventDefault();
+    drag.current = { start: { x: event.clientX, y: event.clientY }, origin: offsetRef.current };
+    setDragging(true);
+  }
+
   function handleKeyDown(event) {
     const state = shell.current;
     const key = event.key.toLowerCase();
@@ -231,11 +287,24 @@ export default function Workspace() {
   return (
     <ShellContext value={{ run }}>
       <div
+        ref={windowRef}
+        style={maximized ? undefined : { transform: `translate(${offset.x}px, ${offset.y}px)` }}
         className={`flex h-full w-full flex-col overflow-hidden bg-window md:border md:border-line md:shadow-2xl md:shadow-black/60 ${
-          maximized ? "md:fixed md:inset-0 md:z-10" : "md:h-[min(100%,54rem)] md:max-w-6xl md:rounded-xl"
+          maximized
+            ? "md:fixed md:inset-0 md:z-10"
+            : `md:h-[min(100%,54rem)] md:max-w-6xl md:rounded-xl ${dragging ? "md:z-20 md:select-none" : ""}`
         }`}
       >
-        <header className="relative flex h-10 shrink-0 items-center border-b border-line bg-chrome px-3">
+        <header
+          onPointerDown={startDrag}
+          onDoubleClick={(event) => {
+            if (event.target.closest("button, a")) return;
+            if (window.matchMedia("(min-width: 768px)").matches) setMaximized((value) => !value);
+          }}
+          className={`relative flex h-10 shrink-0 items-center border-b border-line bg-chrome px-3 ${
+            maximized ? "" : "md:cursor-grab active:md:cursor-grabbing"
+          }`}
+        >
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -393,7 +462,7 @@ export default function Workspace() {
             </>
           ) : (
             <>
-              <span className="hidden sm:inline">tab complete · ↑↓ history · ctrl+l clear</span>
+              <span className="hidden sm:inline">drag the title bar · tab complete · ↑↓ history</span>
               <span className="sm:hidden">tap a file to open it</span>
             </>
           )}
