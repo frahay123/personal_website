@@ -3,21 +3,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { profile } from "@/content";
 import { completeInput, isCommand, runCommand, Welcome } from "./commands";
-import { commandFor, displayPath, root } from "./filesystem";
+import { commandFor, displayPath, FileView, getNode, root } from "./filesystem";
 import { Link, ShellContext } from "./ui";
 
 const quickCommands = [
   ["neofetch", "neofetch"],
-  ["about.md", "cat ~/about.md"],
+  ["about.md", "open ~/about.md"],
   ["experience/", "cd ~/experience && ls"],
   ["projects/", "cd ~/projects && ls"],
-  ["skills.json", "cat ~/skills.json"],
+  ["skills.json", "open ~/skills.json"],
   ["certifications/", "cd ~/certifications && ls"],
-  ["contact.md", "cat ~/contact.md"],
+  ["contact.md", "open ~/contact.md"],
   ["resume.pdf", "open ~/resume.pdf"],
 ];
 
 const windowButton = "size-3 cursor-pointer rounded-full transition hover:brightness-125";
+
+function tabClass(active) {
+  return `-mb-px flex items-center gap-2 rounded-t-md border border-b-0 px-3 py-1.5 transition-colors ${
+    active ? "border-line bg-window text-fg" : "cursor-pointer border-transparent text-muted hover:text-fg"
+  }`;
+}
 
 function Prompt({ cwd, ok }) {
   return (
@@ -68,10 +74,13 @@ export default function Workspace() {
   const [activeFile, setActiveFile] = useState(null);
   const [showExplorer, setShowExplorer] = useState(true);
   const [maximized, setMaximized] = useState(false);
+  const [viewing, setViewing] = useState(null);
   const shell = useRef({ cwd: [], ok: true, history: [], historyIndex: null });
   const nextId = useRef(1);
   const inputRef = useRef(null);
   const scrollRef = useRef(null);
+  const viewerRef = useRef(null);
+  const wasViewing = useRef(false);
 
   const focusInput = useCallback(() => {
     if (window.matchMedia("(pointer: fine)").matches) {
@@ -97,6 +106,7 @@ export default function Workspace() {
     let ok = true;
     let cleared = false;
     let nextCwd = state.cwd;
+    let view = null;
 
     for (const part of command ? command.split("&&") : []) {
       const [name = "", ...args] = part.trim().split(/\s+/);
@@ -110,6 +120,7 @@ export default function Workspace() {
       if (result.output) outputs.push(result.output);
       if (result.cwd) nextCwd = result.cwd;
       if (result.file) setActiveFile(result.file);
+      if (result.view) view = result.view;
       if (result.ok === false) {
         ok = false;
         break;
@@ -120,6 +131,7 @@ export default function Workspace() {
     state.ok = ok;
     setCwd(nextCwd);
     setLastOk(ok);
+    setViewing(view);
 
     const id = nextId.current++;
     const output = outputs.length ? outputs.map((item, index) => <div key={index}>{item}</div>) : null;
@@ -147,6 +159,25 @@ export default function Workspace() {
     if (entries.at(-1)?.id === 0) return;
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [entries]);
+
+  useEffect(() => {
+    if (viewing) {
+      wasViewing.current = true;
+      viewerRef.current?.scrollTo({ top: 0 });
+      viewerRef.current?.focus({ preventScroll: true });
+      const closeOnEscape = (event) => {
+        if (event.key === "Escape") setViewing(null);
+      };
+      window.addEventListener("keydown", closeOnEscape);
+      return () => window.removeEventListener("keydown", closeOnEscape);
+    }
+
+    if (wasViewing.current) {
+      wasViewing.current = false;
+      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+      focusInput();
+    }
+  }, [viewing, focusInput]);
 
   function handleKeyDown(event) {
     const state = shell.current;
@@ -229,11 +260,11 @@ export default function Workspace() {
             />
           </div>
           <p className="pointer-events-none absolute inset-x-28 truncate text-center text-xs text-muted">
-            frank@leo: {displayPath(cwd)} — zsh
+            frank@leo: {displayPath(viewing ?? cwd)} — {viewing ? "viewer" : "zsh"}
           </p>
           <button
             type="button"
-            onClick={() => run("cat ~/certifications/aws-solutions-architect.md")}
+            onClick={() => run("open ~/certifications/aws-solutions-architect.md")}
             className="ml-auto cursor-pointer rounded-full border border-orange/30 bg-orange/10 px-2.5 py-0.5 text-[11px] text-orange transition-colors hover:bg-orange/20"
           >
             ✓ AWS SAA
@@ -259,10 +290,53 @@ export default function Workspace() {
           )}
 
           <section aria-label="Terminal" className="flex min-w-0 flex-1 flex-col">
+            <div className="flex h-9 shrink-0 items-end gap-1 border-b border-line bg-chrome/40 px-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setViewing(null)}
+                aria-current={viewing ? undefined : "true"}
+                className={tabClass(!viewing)}
+              >
+                <span aria-hidden="true" className="text-green">
+                  ❯
+                </span>
+                zsh
+              </button>
+              {viewing && (
+                <div className={`${tabClass(true)} min-w-0 pr-1.5`} aria-current="true">
+                  <span aria-hidden="true" className="text-purple">
+                    •
+                  </span>
+                  <span className="truncate">{viewing.at(-1)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setViewing(null)}
+                    aria-label={`Close ${viewing.at(-1)}`}
+                    className="cursor-pointer rounded px-1.5 text-muted transition-colors hover:bg-white/10 hover:text-fg"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {viewing && (
+              <div
+                ref={viewerRef}
+                tabIndex={-1}
+                aria-label={`Viewing ${displayPath(viewing)}`}
+                className="term-scroll min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-none md:px-8 md:py-7"
+              >
+                <FileView parts={viewing} node={getNode(viewing)} />
+              </div>
+            )}
+
             <div
               ref={scrollRef}
               onClick={handlePaneClick}
-              className="term-scroll relative min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5"
+              className={`term-scroll relative min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5 ${
+                viewing ? "hidden" : ""
+              }`}
             >
               <div role="log" aria-live="polite" aria-label="Terminal output" className="space-y-5">
                 {entries.map((entry) => (
@@ -310,10 +384,19 @@ export default function Workspace() {
         <footer className="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-line bg-chrome px-3 text-[11px] text-muted">
           <span className="flex min-w-0 items-center gap-2 truncate">
             <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${lastOk ? "bg-green" : "bg-red"}`} />
-            zsh · {displayPath(cwd)}
+            {viewing ? "viewer" : "zsh"} · {displayPath(viewing ?? cwd)}
           </span>
-          <span className="hidden sm:inline">tab complete · ↑↓ history · ctrl+l clear</span>
-          <span className="sm:hidden">tap a file to open it</span>
+          {viewing ? (
+            <>
+              <span className="hidden sm:inline">esc or × to go back to the terminal</span>
+              <span className="sm:hidden">tap zsh to go back</span>
+            </>
+          ) : (
+            <>
+              <span className="hidden sm:inline">tab complete · ↑↓ history · ctrl+l clear</span>
+              <span className="sm:hidden">tap a file to open it</span>
+            </>
+          )}
         </footer>
       </div>
     </ShellContext>

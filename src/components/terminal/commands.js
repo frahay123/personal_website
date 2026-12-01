@@ -80,9 +80,9 @@ export function Welcome() {
         <Run command="cat ~/about.md" className="text-fg">
           cat about.md
         </Run>
-        , or <span className="hidden md:inline">pick a file in the explorer</span>
-        <span className="md:hidden">tap a file below</span>. <Run command="help" className="text-fg" /> lists every
-        command.
+        , or <span className="hidden md:inline">click a file in the explorer</span>
+        <span className="md:hidden">tap a file below</span> to view it on its own.{" "}
+        <Run command="help" className="text-fg" /> lists every command.
       </p>
     </>
   );
@@ -158,8 +158,9 @@ const helpSections = [
   [
     "read",
     [
-      ["cat <file>", "print a file, e.g. cat about.md"],
-      ["open <file>", "open resume.pdf, or: open github | linkedin | email"],
+      ["cat <file>", "print a file here, e.g. cat about.md"],
+      ["open <file>", "view a file on its own (esc to come back)"],
+      ["open <link>", "resume.pdf | github | linkedin | email"],
     ],
   ],
   [
@@ -286,7 +287,13 @@ export const commands = {
       const result = readFile(target, context.cwd, "open");
       if (result.ok === false) return result;
       const { parts, node } = result;
-      if (!node.href) return commands.cat.run([target], context);
+      if (!node.href) {
+        return {
+          output: <span className="text-muted">opened {displayPath(parts)} in the viewer</span>,
+          view: parts,
+          file: parts.join("/"),
+        };
+      }
 
       openUrl(node.href);
       return {

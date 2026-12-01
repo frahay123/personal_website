@@ -201,8 +201,7 @@ export function displayPath(parts) {
 
 export function commandFor(parts, node) {
   const path = `~/${parts.join("/")}`;
-  if (node.type === "dir") return `cd ${path} && ls`;
-  return node.href ? `open ${path}` : `cat ${path}`;
+  return node.type === "dir" ? `cd ${path} && ls` : `open ${path}`;
 }
 
 export function FileView({ parts, node }) {
